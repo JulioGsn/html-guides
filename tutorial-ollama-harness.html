@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guia Prático: Ollama, Modelos Locais e seu Primeiro Harness de Agente</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-elev: #161b22;
+      --bg-card: #1c222b;
+      --bg-code: #0a0e14;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #9aa4b2;
+      --accent: #58a6ff;
+      --accent-soft: rgba(88, 166, 255, 0.14);
+      --green: #3fb950;
+      --green-soft: rgba(63, 185, 80, 0.14);
+      --amber: #d29922;
+      --amber-soft: rgba(210, 153, 34, 0.16);
+      --red: #f85149;
+      --red-soft: rgba(248, 81, 73, 0.14);
+      --purple: #bc8cff;
+      --purple-soft: rgba(188, 140, 255, 0.14);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --radius: 12px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f8fa;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-code: #0f172a;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --accent: #0969da;
+      --accent-soft: rgba(9, 105, 218, 0.1);
+      --green: #1a7f37;
+      --green-soft: rgba(26, 127, 55, 0.12);
+      --amber: #9a6700;
+      --amber-soft: rgba(154, 103, 0, 0.12);
+      --red: #cf222e;
+      --red-soft: rgba(207, 34, 46, 0.1);
+      --purple: #8250df;
+      --purple-soft: rgba(130, 80, 223, 0.12);
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 16px;
+    }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside.sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 9px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      line-height: 1.3;
+      margin: 0;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .progress-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-muted);
+    }
+
+    .progress-bar-bg {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width 0.3s ease;
+    }
+
+    nav.toc {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    nav.toc a {
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 14px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    nav.toc a:hover,
+    nav.toc a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    nav.toc .num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-theme {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .btn-theme:hover {
+      border-color: var(--accent);
+    }
+
+    /* Main Content */
+    main {
+      max-width: 940px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 40px 36px 96px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--bg-elev), var(--bg-card));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 36px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero h2 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 20px;
+      color: var(--text-muted);
+      font-size: 16px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .pill.green { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+    .pill.blue { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .pill.purple { border-color: var(--purple); color: var(--purple); background: var(--purple-soft); }
+
+    section {
+      margin-bottom: 52px;
+      scroll-margin-top: 24px;
+    }
+
+    section h2 {
+      font-size: 24px;
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-badge {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    h3 {
+      font-size: 18px;
+      margin: 24px 0 10px;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    ul, ol {
+      margin: 0 0 16px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin: 18px 0;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .card-value {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .card-sub {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      background: var(--bg-card);
+    }
+
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .callout.info { border-left-color: var(--accent); background: var(--accent-soft); }
+    .callout.tip { border-left-color: var(--green); background: var(--green-soft); }
+    .callout.warn { border-left-color: var(--amber); background: var(--amber-soft); }
+    .callout.danger { border-left-color: var(--red); background: var(--red-soft); }
+
+    .callout p:last-child, .callout ul:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Code blocks */
+    .code-wrap {
+      position: relative;
+      margin: 14px 0 20px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+    }
+
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #9aa4b2;
+    }
+
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e6edf3;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .copy-btn:hover {
+      background: rgba(88, 166, 255, 0.25);
+      border-color: #58a6ff;
+    }
+
+    .copy-btn.copied {
+      background: rgba(63, 185, 80, 0.25);
+      border-color: #3fb950;
+      color: #7ee787;
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      color: #e6edf3;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    /* Interactive Checklist Step */
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin: 18px 0;
+      transition: border-color 0.2s;
+    }
+
+    .step-card.done {
+      border-color: var(--green);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .step-head h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .check-label input {
+      accent-color: var(--green);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .step-card.done .check-label {
+      color: var(--green);
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin: 16px 0;
+      background: var(--bg-card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-elev);
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tag-green { background: var(--green-soft); color: var(--green); }
+    .tag-blue { background: var(--accent-soft); color: var(--accent); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); }
+    .tag-red { background: var(--red-soft); color: var(--red); }
+    .tag-purple { background: var(--purple-soft); color: var(--purple); }
+
+    /* Filter tabs */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .filter-btn {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* VRAM Simulator */
+    .sim-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin: 20px 0;
+    }
+
+    .sim-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .sim-controls label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .sim-controls select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-family: var(--font-sans);
+    }
+
+    .vram-meter {
+      height: 28px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      margin: 10px 0;
+    }
+
+    .vram-seg {
+      height: 100%;
+      transition: width 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .seg-os { background: #6e7681; }
+    .seg-model { background: #1f6feb; }
+    .seg-ctx { background: #8957e5; }
+    .seg-over { background: #da3633; }
+
+    .vram-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .sim-verdict {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Diagrams */
+    .diagram-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin: 18px 0;
+      overflow-x: auto;
+      text-align: center;
+    }
+
+    .diagram-box svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Accordion */
+    details {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 15px;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--accent);
+    }
+
+    details[open] summary::after {
+      content: "−";
+    }
+
+    details[open] summary {
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Mobile */
+    @media (max-width: 880px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      aside.sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      main {
+        padding: 24px 18px 64px;
+      }
+      .hero h2 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-tag">Tutorial Autocontido</span>
+        <h1>Ollama &amp; seu Primeiro Harness</h1>
+        <p>Configuração real para Arch Linux + AMD RX 5500 XT (8 GB)</p>
+      </div>
+
+      <div class="progress-box">
+        <div class="progress-header">
+          <span>Progresso da configuração</span>
+          <span id="progress-text">0 / 7</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <nav class="toc" id="toc">
+        <a href="#ollama"><span class="num">01</span> O que é o Ollama</a>
+        <a href="#seu-pc"><span class="num">02</span> Seu PC &amp; RX 5500 XT</a>
+        <a href="#instalacao"><span class="num">03</span> Instalar &amp; Configurar</a>
+        <a href="#modelos"><span class="num">04</span> Modelos 3B–4B vs 7B–8B</a>
+        <a href="#harness"><span class="num">05</span> Criar o Harness Python</a>
+        <a href="#evolucao"><span class="num">06</span> Próximos Experimentos</a>
+        <a href="#troubleshooting"><span class="num">07</span> Problemas Comuns</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-theme" id="theme-toggle" type="button">
+          <span id="theme-icon">☀️</span>
+          <span id="theme-label">Alternar para modo claro</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main>
+      <div class="hero">
+        <h2>Do zero ao seu primeiro agente local rodando na RX 5500 XT</h2>
+        <p>
+          Este guia explica <strong>o que é o Ollama</strong>, por que a sua placa AMD precisa de um ajuste simples com
+          <strong>Vulkan</strong>, quais as <strong>diferenças reais entre modelos de 3B, 4B e 7B–8B</strong>, e como
+          conectar tudo em um <strong>harness de agente em Python puro</strong> que encontra arquivos, lê, resume e grava o resultado.
+        </p>
+        <div class="pill-row">
+          <span class="pill green">AMD RX 5500 XT • 8 GB VRAM (~7,2 GB livres)</span>
+          <span class="pill blue">Arch Linux • extra/ollama-vulkan</span>
+          <span class="pill purple">Python 3.14 • Zero Frameworks Pesados</span>
+        </div>
+      </div>
+
+      <!-- SECTION 1 -->
+      <section id="ollama">
+        <h2><span class="sec-badge">01</span> O que é o Ollama (e onde ele entra no jogo)?</h2>
+        <p>
+          Muita gente confunde o <strong>Ollama</strong> com uma IA. Ele <strong>não é um modelo</strong>: o Ollama é o
+          <strong>gerenciador e servidor local</strong> que baixa, carrega na GPU e expõe modelos abertos (como Qwen, Llama e Gemma)
+          por meio de uma API HTTP local no endereço <code>http://localhost:11434</code>.
+        </p>
+        <p>
+          Pense nele como o <strong>"Docker dos modelos de IA"</strong>: com um comando (<code>ollama pull</code>) você baixa
+          o modelo já pronto e comprimido; com outro, ele sobe na sua placa de vídeo e fica esperando pedidos do seu código.
+        </p>
+
+        <div class="diagram-box" aria-label="Diagrama da arquitetura entre Harness, Ollama e GPU">
+          <svg viewBox="0 0 820 190" width="820" height="190" role="img">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff" />
+              </marker>
+            </defs>
+            <!-- Box 1 -->
+            <rect x="12" y="34" width="175" height="118" rx="12" fill="#1c222b" stroke="#58a6ff" stroke-width="2"/>
+            <text x="100" y="64" text-anchor="middle" fill="#58a6ff" font-size="13" font-weight="700" font-family="system-ui">SEU HARNESS</text>
+            <text x="100" y="88" text-anchor="middle" fill="#e6edf3" font-size="12" font-family="monospace">harness.py</text>
+            <text x="100" y="112" text-anchor="middle" fill="#9aa4b2" font-size="11.5" font-family="system-ui">Loop + Memória</text>
+            <text x="100" y="130" text-anchor="middle" fill="#9aa4b2" font-size="11.5" font-family="system-ui">Ferramentas de arquivo</text>
+
+            <!-- Arrow 1 -->
+            <line x1="187" y1="80" x2="245" y2="80" stroke="#58a6ff" stroke-width="2" marker-end="url(#arrow)"/>
+            <line x1="245" y1="108" x2="187" y2="108" stroke="#3fb950" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="216" y="68" text-anchor="middle" fill="#9aa4b2" font-size="10.5" font-family="monospace">HTTP JSON</text>
+            <text x="216" y="128" text-anchor="middle" fill="#3fb950" font-size="10.5" font-family="monospace">tool_calls</text>
+
+            <!-- Box 2 -->
+            <rect x="252" y="34" width="215" height="118" rx="12" fill="#1c222b" stroke="#bc8cff" stroke-width="2"/>
+            <text x="360" y="64" text-anchor="middle" fill="#bc8cff" font-size="13" font-weight="700" font-family="system-ui">OLLAMA (SERVIDOR)</text>
+            <text x="360" y="88" text-anchor="middle" fill="#e6edf3" font-size="12" font-family="monospace">localhost:11434/v1</text>
+            <text x="360" y="112" text-anchor="middle" fill="#9aa4b2" font-size="11.5" font-family="system-ui">Motor llama.cpp + Vulkan</text>
+            <text x="360" y="130" text-anchor="middle" fill="#9aa4b2" font-size="11.5" font-family="system-ui">API padrão OpenAI</text>
+
+            <!-- Arrow 2 -->
+            <line x1="467" y1="93" x2="525" y2="93" stroke="#58a6ff" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="496" y="80" text-anchor="middle" fill="#9aa4b2" font-size="10.5" font-family="monospace">Vulkan</text>
+
+            <!-- Box 3 -->
+            <rect x="532" y="34" width="276" height="118" rx="12" fill="#1c222b" stroke="#3fb950" stroke-width="2"/>
+            <text x="670" y="64" text-anchor="middle" fill="#3fb950" font-size="13" font-weight="700" font-family="system-ui">SUA GPU • AMD RX 5500 XT</text>
+            <text x="670" y="88" text-anchor="middle" fill="#e6edf3" font-size="12" font-family="monospace">8 GB VRAM (~7,2 GB livres)</text>
+            <text x="670" y="112" text-anchor="middle" fill="#9aa4b2" font-size="11.5" font-family="system-ui">Pesos do modelo (GGUF Q4)</text>
+            <text x="670" y="130" text-anchor="middle" fill="#9aa4b2" font-size="11.5" font-family="system-ui">+ Contexto da conversa (KV Cache)</text>
+          </svg>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-title">O que é Quantização (Q4)?</div>
+            <p class="card-sub">
+              Modelos originais usam números de 16 bits (ocupam muito espaço). O Ollama baixa versões comprimidas em
+              <strong>4 bits (ex.: Q4_K_M)</strong>, reduzindo o tamanho em ~4x com perda quase imperceptível — é por isso que
+              um modelo de 3B cabe em ~2 GB.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">Por que API padrão OpenAI?</div>
+            <p class="card-sub">
+              O Ollama expõe <code>/v1/chat/completions</code>. Seu código Python usa a biblioteca padrão <code>openai</code>
+              apontando para <code>localhost</code>. Se um dia quiser trocar para Gemini, OpenAI ou outro servidor, muda só 2 linhas.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">100% Local e Privado</div>
+            <p class="card-sub">
+              Depois de baixar o modelo, nada sai da sua máquina: sem custo por token, sem limites de API e totalmente offline
+              para testar seus arquivos e aprender à vontade.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section id="seu-pc">
+        <h2><span class="sec-badge">02</span> O seu cenário particular (Diagnóstico do seu PC)</h2>
+        <p>
+          Verificamos o hardware e o sistema da sua máquina. Você tem um conjunto muito bom para rodar modelos locais —
+          mas existe <strong>um detalhe técnico importante sobre a sua placa AMD no Linux</strong> que faz toda a diferença.
+        </p>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-title">GPU Dedicada (Alvo)</div>
+            <div class="card-value" style="color: var(--green);">RX 5500 XT</div>
+            <p class="card-sub">
+              <code>RADV NAVI14</code> (RDNA 1)<br/>
+              <strong>8 GB VRAM</strong> (~7,2 GB livres agora)<br/>
+              Driver Mesa 26.2.5 • Vulkan 1.4
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">GPU Integrada (Evitar)</div>
+            <div class="card-value" style="color: var(--amber);">Radeon Vega</div>
+            <p class="card-sub">
+              <code>RADV RENOIR</code><br/>
+              Apenas 512 MB dedicados.<br/>
+              Não queremos o modelo rodando aqui.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">Sistema &amp; RAM</div>
+            <div class="card-value">Arch Linux</div>
+            <p class="card-sub">
+              <strong>14 GB RAM</strong> (~10 GB livres)<br/>
+              <code>pacman</code> + Python 3.14.8<br/>
+              Pacote oficial <code>extra/ollama-vulkan</code>
+            </p>
+          </div>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">⚠️ Por que NÃO usar <code>ollama-rocm</code> na sua RX 5500 XT?</div>
+          <p>
+            A família <strong>RX 5500 (arquitetura RDNA 1 / Navi 14 / gfx1012)</strong> não tem suporte oficial no
+            <strong>ROCm</strong> da AMD no Linux. Se você instalar o pacote comum ou o <code>ollama-rocm</code>, o Ollama
+            tende a não reconhecer a GPU e rodar tudo lentamente na CPU sem avisar.
+          </p>
+          <p>
+            <strong>A solução limpa no Arch Linux:</strong> instalar <code>ollama-vulkan</code> (do repositório oficial
+            <code>extra</code>) e definir <code>OLLAMA_VULKAN=1</code>. O Vulkan conversa diretamente com o driver
+            <code>Mesa RADV</code> que já está funcionando perfeitamente na sua RX 5500 XT!
+          </p>
+        </div>
+
+        <h3>Simulador de VRAM para a sua RX 5500 XT (8 GB)</h3>
+        <p>
+          O espaço usado na placa de vídeo é a soma de <strong>3 coisas</strong>: o que o desktop já usa (~0,8 GB) +
+          <strong>pesos do modelo</strong> + <strong>KV Cache</strong> (memória proporcional ao tamanho da janela de contexto).
+          Teste combinações abaixo:
+        </p>
+
+        <div class="sim-box">
+          <div class="sim-controls">
+            <div>
+              <label for="sim-model">Escolha um modelo (quantização Q4 padrão):</label>
+              <select id="sim-model">
+                <option value="1.9|0.12|qwen2.5:3b">qwen2.5:3b (~1,9 GB)</option>
+                <option value="2.0|0.12|llama3.2:3b">llama3.2:3b (~2,0 GB)</option>
+                <option value="2.5|0.16|qwen3:4b">qwen3:4b (~2,5 GB)</option>
+                <option value="3.3|0.18|gemma3:4b">gemma3:4b (~3,3 GB)</option>
+                <option value="4.7|0.24|qwen2.5:7b">qwen2.5:7b (~4,7 GB)</option>
+                <option value="5.2|0.26|qwen3:8b">qwen3:8b (~5,2 GB)</option>
+              </select>
+            </div>
+            <div>
+              <label for="sim-ctx">Janela de contexto (tokens):</label>
+              <select id="sim-ctx">
+                <option value="2">2.048 tokens (conversas curtas)</option>
+                <option value="4" selected>4.096 tokens (padrão Ollama — ideal p/ começar)</option>
+                <option value="8">8.192 tokens (arquivos médios)</option>
+                <option value="16">16.384 tokens (vários arquivos grandes)</option>
+                <option value="32">32.768 tokens (contexto muito longo)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600;">
+            <span>Uso estimado de VRAM</span>
+            <span id="vram-total-label">0,0 GB / 8,0 GB</span>
+          </div>
+
+          <div class="vram-meter" aria-label="Barra de uso de VRAM">
+            <div class="vram-seg seg-os" id="bar-os">OS</div>
+            <div class="vram-seg seg-model" id="bar-model">Modelo</div>
+            <div class="vram-seg seg-ctx" id="bar-ctx">Contexto</div>
+            <div class="vram-seg seg-over" id="bar-over" style="width:0%"></div>
+          </div>
+
+          <div class="vram-legend">
+            <span><i class="dot" style="background:#6e7681"></i>Sistema/Desktop (~0,8 GB)</span>
+            <span><i class="dot" style="background:#1f6feb"></i>Pesos do modelo (<strong id="leg-model">1,9 GB</strong>)</span>
+            <span><i class="dot" style="background:#8957e5"></i>KV Cache / Contexto (<strong id="leg-ctx">0,5 GB</strong>)</span>
+            <span><i class="dot" style="background:#30363d; border:1px solid #6e7681"></i>Livre (<strong id="leg-free">4,8 GB</strong>)</span>
+          </div>
+
+          <div class="sim-verdict" id="sim-verdict"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section id="instalacao">
+        <h2><span class="sec-badge">03</span> Como instalar e configurar no seu PC (Arch Linux)</h2>
+        <p>
+          Siga os passos na ordem e marque cada caixinha conforme concluir (seu progresso fica salvo no navegador).
+        </p>
+
+        <!-- Step 1 -->
+        <div class="step-card" data-step="1">
+          <div class="step-head">
+            <h3>Passo 1 — Instalar o Ollama com suporte a Vulkan</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step1"/> Concluído</label>
+          </div>
+          <p>
+            No Arch Linux, o pacote <code>ollama-vulkan</code> já traz o binário do Ollama e a biblioteca Vulkan compilada para rodar na sua RX 5500 XT:
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>sudo pacman -S ollama-vulkan</code></pre>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step-card" data-step="2">
+          <div class="step-head">
+            <h3>Passo 2 — Ativar o backend Vulkan no serviço systemd</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step2"/> Concluído</label>
+          </div>
+          <p>
+            Vamos criar um arquivo de <em>override</em> no <code>systemd</code> para garantir que o Ollama sempre suba usando o Vulkan.
+            Rode o comando abaixo (vai abrir seu editor padrão):
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>sudo systemctl edit ollama.service</code></pre>
+          </div>
+          <p>
+            Na parte superior do arquivo (acima da linha comentada <code>### Edits below this comment will be discarded</code>), cole exatamente:
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>override.conf</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>[Service]
+Environment="OLLAMA_VULKAN=1"
+Environment="GGML_VK_VISIBLE_DEVICES=0"</code></pre>
+          </div>
+          <div class="callout info">
+            <div class="callout-title">💡 Por que <code>GGML_VK_VISIBLE_DEVICES=0</code>?</div>
+            <p>
+              No seu <code>vulkaninfo</code>, o dispositivo <code>0</code> é a <strong>AMD Radeon RX 5500 XT (8 GB)</strong> e o
+              dispositivo <code>1</code> é a Vega integrada (512 MB). Essa linha trava o Ollama para usar exclusivamente a sua placa dedicada.
+            </p>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="step-card" data-step="3">
+          <div class="step-head">
+            <h3>Passo 3 — Iniciar o serviço do Ollama</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step3"/> Concluído</label>
+          </div>
+          <p>Recarregue o <code>systemd</code>, inicie o servidor e confira se está <code>active (running)</code>:</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>sudo systemctl daemon-reload
+sudo systemctl enable --now ollama.service
+systemctl status ollama.service</code></pre>
+          </div>
+          <p style="font-size:13.5px; color:var(--text-muted);">
+            <em>Dica:</em> se não quiser que o Ollama inicie automaticamente toda vez que ligar o PC, use
+            <code>sudo systemctl start ollama.service</code> em vez de <code>enable --now</code>.
+          </p>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="step-card" data-step="4">
+          <div class="step-head">
+            <h3>Passo 4 — Baixar e testar seu primeiro modelo pequeno</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step4"/> Concluído</label>
+          </div>
+          <p>Comece baixando o <code>qwen2.5:3b</code> (~1,9 GB) e faça uma pergunta rápida no chat do terminal:</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>ollama pull qwen2.5:3b
+ollama run qwen2.5:3b</code></pre>
+          </div>
+          <p>Digite <code>Olá, me explique em 2 frases o que é uma cidade inteligente.</code> e veja a velocidade. Para sair do chat, digite <code>/bye</code>.</p>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="step-card" data-step="5">
+          <div class="step-head">
+            <h3>Passo 5 — Confirmar que está rodando 100% na sua RX 5500 XT</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step5"/> Concluído</label>
+          </div>
+          <p>
+            Logo após mandar uma mensagem (antes de 5 minutos de inatividade, quando o Ollama descarrega o modelo da VRAM),
+            rode em outro terminal:
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>ollama ps</code></pre>
+          </div>
+          <p>Você deve ver algo parecido com:</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>saída esperada</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>NAME           ID            SIZE      PROCESSOR    UNTIL
+qwen2.5:3b     357c53fb659c  2.6 GB    100% GPU     4 minutes from now</code></pre>
+          </div>
+          <p>E para ver o consumo real em GB direto no sensor da sua RX 5500 XT (<code>card1</code>):</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>awk '{printf "VRAM usada na RX 5500 XT: %.2f GB\n", $1/1024/1024/1024}' /sys/class/drm/card1/device/mem_info_vram_used</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4 -->
+      <section id="modelos">
+        <h2><span class="sec-badge">04</span> Modelos 3B–4B (e 7B–8B): quais as diferenças na prática?</h2>
+        <p>
+          O número <strong>3B</strong> significa <strong>3 bilhões de parâmetros</strong> (os "pesos" internos da rede neural).
+          Em geral, quanto mais parâmetros, melhor o modelo segue instruções complexas e menos erra ao chamar ferramentas —
+          porém ele ocupa mais VRAM e gera tokens um pouco mais devagar.
+        </p>
+        <p>
+          Mas <strong>tamanho não é tudo</strong>: a família (Qwen, Llama, Gemma) e a geração do modelo mudam drasticamente
+          três coisas cruciais para o seu harness: <strong>suporte a <em>tool calling</em></strong>, <strong>qualidade do português</strong>
+          e <strong>raciocínio passo a passo</strong>.
+        </p>
+
+        <div class="filter-row" id="model-filters">
+          <button class="filter-btn active" data-filter="all" type="button">Todos os modelos</button>
+          <button class="filter-btn" data-filter="small" type="button">Leves (3B–4B)</button>
+          <button class="filter-btn" data-filter="harness" type="button">Melhores para Harness (Tool Calling)</button>
+          <button class="filter-btn" data-filter="upgrade" type="button">Upgrade 7B–8B (cabe na RX 5500 XT)</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="models-table">
+            <thead>
+              <tr>
+                <th>Modelo (comando)</th>
+                <th>Tamanho / VRAM</th>
+                <th>Tool Calling</th>
+                <th>Português</th>
+                <th>Perfil e quando usar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-tags="small harness">
+                <td>
+                  <strong>Qwen 2.5 3B</strong><br/>
+                  <code>qwen2.5:3b</code><br/>
+                  <span class="tag tag-green">Recomendado p/ começar</span>
+                </td>
+                <td>~1,9 GB disco<br/>~2,5 GB VRAM</td>
+                <td><span class="tag tag-green">Muito bom</span></td>
+                <td>Muito bom</td>
+                <td>
+                  Rápido, enxuto e surpreendentemente disciplinado para chamar funções JSON. Excelente primeiro modelo para ver seu harness funcionando sem tropeços.
+                </td>
+              </tr>
+              <tr data-tags="small harness">
+                <td>
+                  <strong>Qwen 3 4B</strong><br/>
+                  <code>qwen3:4b</code><br/>
+                  <span class="tag tag-purple">Raciocínio (Thinking)</span>
+                </td>
+                <td>~2,5 GB disco<br/>~3,2 GB VRAM</td>
+                <td><span class="tag tag-green">Excelente</span></td>
+                <td>Excelente</td>
+                <td>
+                  Tem modo de "pensamento" interno antes de agir. Planeja melhor tarefas com vários passos (encontrar → ler → resumir → salvar). Um pouco mais lento por pensar antes.
+                </td>
+              </tr>
+              <tr data-tags="small">
+                <td>
+                  <strong>Llama 3.2 3B</strong><br/>
+                  <code>llama3.2:3b</code><br/>
+                  <span class="tag tag-blue">Ultra rápido</span>
+                </td>
+                <td>~2,0 GB disco<br/>~2,6 GB VRAM</td>
+                <td><span class="tag tag-amber">Razoável</span></td>
+                <td>Bom (melhor em inglês)</td>
+                <td>
+                  Modelo leve da Meta. Muito ágil para chat e testes simples, mas em português com múltiplas ferramentas erra argumentos com mais frequência que o Qwen.
+                </td>
+              </tr>
+              <tr data-tags="small">
+                <td>
+                  <strong>Gemma 3 4B</strong><br/>
+                  <code>gemma3:4b</code><br/>
+                  <span class="tag tag-blue">Texto &amp; Visão</span>
+                </td>
+                <td>~3,3 GB disco<br/>~4,0 GB VRAM</td>
+                <td><span class="tag tag-red">Fraco / Indireto</span></td>
+                <td>Excelente</td>
+                <td>
+                  Modelo do Google, ótimo em redação, resumo e análise de <strong>imagens</strong>. Porém não é o melhor para <em>tool calling</em> nativo em harness — brilha mais como resumidor puro.
+                </td>
+              </tr>
+              <tr data-tags="upgrade harness">
+                <td>
+                  <strong>Qwen 2.5 7B</strong><br/>
+                  <code>qwen2.5:7b</code><br/>
+                  <span class="tag tag-green">Sweet spot na RX 5500 XT</span>
+                </td>
+                <td>~4,7 GB disco<br/>~5,6 GB VRAM</td>
+                <td><span class="tag tag-green">Excelente</span></td>
+                <td>Excelente</td>
+                <td>
+                  Cabe inteiro nos seus 7,2 GB livres! Salto enorme de confiabilidade em comparação aos 3B: raramente inventa parâmetros ou esquece de salvar o arquivo final.
+                </td>
+              </tr>
+              <tr data-tags="upgrade harness">
+                <td>
+                  <strong>Qwen 3 8B</strong><br/>
+                  <code>qwen3:8b</code><br/>
+                  <span class="tag tag-purple">Máximo na RX 5500 XT</span>
+                </td>
+                <td>~5,2 GB disco<br/>~6,2 GB VRAM</td>
+                <td><span class="tag tag-green">Excelente</span></td>
+                <td>Excelente</td>
+                <td>
+                  O teto confortável para 8 GB de VRAM (mantenha contexto em 4K–8K). Combina raciocínio profundo com ótima precisão em agentes locais.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout tip">
+          <div class="callout-title">🎯 Resumo prático: qual baixar?</div>
+          <ul>
+            <li><strong>Dia 1 (aprender rápido):</strong> <code>ollama pull qwen2.5:3b</code> — baixa em 1 minuto, roda voando e chama ferramentas muito bem.</li>
+            <li><strong>Comparação didática:</strong> baixe também <code>ollama pull llama3.2:3b</code> e <code>ollama pull qwen3:4b</code>. Rode o <em>mesmo</em> harness nos três e veja a diferença de comportamento!</li>
+            <li><strong>Quando quiser qualidade máxima na sua GPU:</strong> <code>ollama pull qwen2.5:7b</code>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 5 -->
+      <section id="harness">
+        <h2><span class="sec-badge">05</span> Construindo e rodando seu primeiro Harness em Python</h2>
+        <p>
+          Agora vamos construir o experimento exato que você descreveu: você pede uma informação, o agente
+          <strong>descobre qual arquivo existe</strong>, <strong>lê o arquivo</strong>, <strong>te responde</strong>,
+          <strong>faz um resumo</strong> e <strong>salva em outro arquivo</strong> — tudo dentro de uma pasta isolada.
+        </p>
+
+        <div class="diagram-box" aria-label="Diagrama do loop do harness">
+          <svg viewBox="0 0 820 170" width="820" height="170" role="img">
+            <defs>
+              <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff" />
+              </marker>
+              <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950" />
+              </marker>
+            </defs>
+            <!-- Step 1 -->
+            <rect x="10" y="25" width="145" height="64" rx="10" fill="#1c222b" stroke="#58a6ff" stroke-width="1.8"/>
+            <text x="82" y="53" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700" font-family="system-ui">1. Seu pedido</text>
+            <text x="82" y="72" text-anchor="middle" fill="#9aa4b2" font-size="11" font-family="system-ui">entra em messages[]</text>
+
+            <line x1="155" y1="57" x2="195" y2="57" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr2)"/>
+
+            <!-- Step 2 -->
+            <rect x="200" y="25" width="165" height="64" rx="10" fill="#1c222b" stroke="#bc8cff" stroke-width="1.8"/>
+            <text x="282" y="53" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700" font-family="system-ui">2. Chama o Modelo</text>
+            <text x="282" y="72" text-anchor="middle" fill="#9aa4b2" font-size="11" font-family="system-ui">envia messages + tools</text>
+
+            <line x1="365" y1="57" x2="405" y2="57" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr2)"/>
+
+            <!-- Step 3 -->
+            <rect x="410" y="25" width="175" height="64" rx="10" fill="#1c222b" stroke="#d29922" stroke-width="1.8"/>
+            <text x="497" y="53" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700" font-family="system-ui">3. Pediu ferramenta?</text>
+            <text x="497" y="72" text-anchor="middle" fill="#d29922" font-size="11" font-family="monospace">msg.tool_calls</text>
+
+            <!-- Branch NO -->
+            <line x1="585" y1="57" x2="635" y2="57" stroke="#3fb950" stroke-width="2" marker-end="url(#arr3)"/>
+            <text x="610" y="47" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="700" font-family="system-ui">NÃO</text>
+
+            <rect x="640" y="25" width="168" height="64" rx="10" fill="#1c222b" stroke="#3fb950" stroke-width="2"/>
+            <text x="724" y="53" text-anchor="middle" fill="#3fb950" font-size="12" font-weight="700" font-family="system-ui">Fim! Resposta final</text>
+            <text x="724" y="72" text-anchor="middle" fill="#9aa4b2" font-size="11" font-family="system-ui">mostra ao usuário</text>
+
+            <!-- Branch YES (loop back) -->
+            <path d="M 497 89 L 497 136 L 282 136 L 282 95" fill="none" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr2)"/>
+            <rect x="315" y="116" width="165" height="38" rx="8" fill="#0a0e14" stroke="#58a6ff" stroke-width="1.5"/>
+            <text x="397" y="133" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="700" font-family="system-ui">SIM → Harness executa</text>
+            <text x="397" y="147" text-anchor="middle" fill="#9aa4b2" font-size="10.5" font-family="system-ui">adiciona role:"tool" e repete</text>
+          </svg>
+        </div>
+
+        <!-- Step 6 -->
+        <div class="step-card" data-step="6">
+          <div class="step-head">
+            <h3>Passo 6 — Preparar a pasta do projeto e o ambiente Python</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step6"/> Concluído</label>
+          </div>
+          <p>
+            No Arch Linux, o Python do sistema é protegido contra <code>pip install</code> global (PEP 668).
+            Por isso criamos um ambiente virtual <code>.venv</code> limpo — leva 5 segundos:
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>mkdir -p ~/experimento-harness/arquivos
+cd ~/experimento-harness
+python3 -m venv .venv
+source .venv/bin/activate
+pip install openai</code></pre>
+          </div>
+          <p>Agora crie dois arquivos de texto de exemplo dentro de <code>arquivos/</code> para o agente explorar:</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>cat &lt;&lt; 'EOF' &gt; ~/experimento-harness/arquivos/projeto_mobilidade.txt
+Projeto: Corredor Inteligente de Ônibus - Zona Sul
+Responsável: Secretaria de Mobilidade Urbana
+Orçamento aprovado: R$ 4,8 milhões
+Prazo de entrega da Fase 1: 15 de outubro de 2026
+Sensores previstos: 42 semáforos adaptativos e 18 painéis de previsão em tempo real.
+Risco principal: atraso na licitação das câmeras de contagem de fluxo.
+EOF
+
+cat &lt;&lt; 'EOF' &gt; ~/experimento-harness/arquivos/ata_iluminacao.txt
+Reunião: Iluminação Pública LED
+Status: 65% dos postes da região central já substituídos.
+Economia estimada de energia: 38% ao ano.
+Próxima revisão: 20 de novembro de 2026.
+EOF</code></pre>
+          </div>
+        </div>
+
+        <!-- Step 7 -->
+        <div class="step-card" data-step="7">
+          <div class="step-head">
+            <h3>Passo 7 — Criar o arquivo <code>harness.py</code> e executar</h3>
+            <label class="check-label"><input type="checkbox" class="step-check" data-id="step7"/> Concluído</label>
+          </div>
+          <p>
+            Salve o código abaixo como <code>~/experimento-harness/harness.py</code>. Leia os comentários — cada bloco
+            corresponde exatamente a uma das peças de um harness real (sandbox, ferramentas, cardápio JSON e loop):
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-header"><span>~/experimento-harness/harness.py</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>import json
+from pathlib import Path
+from openai import OpenAI
+
+# ==========================================================
+# 1. CONFIGURAÇÃO DO HARNESS
+# ==========================================================
+MODELO = "qwen2.5:3b"  # Troque depois para "qwen3:4b", "llama3.2:3b" ou "qwen2.5:7b"
+MAX_PASSOS = 10        # Trava contra loops infinitos
+PASTA_BASE = Path("./arquivos").resolve()
+
+# Conecta no Ollama rodando localmente (API padrão OpenAI)
+client = OpenAI(
+    base_url="http://localhost:11434/v1",
+    api_key="ollama",  # O Ollama não exige chave real, mas o SDK pede uma string
+)
+
+# ==========================================================
+# 2. MINI-SANDBOX + FERRAMENTAS REAIS (PYTHON)
+# ==========================================================
+def caminho_seguro(nome_arquivo: str) -> Path:
+    """Impede o modelo de acessar arquivos fora da pasta ./arquivos/"""
+    destino = (PASTA_BASE / nome_arquivo).resolve()
+    if PASTA_BASE not in destino.parents and destino != PASTA_BASE:
+        raise ValueError("Acesso negado: caminho fora da pasta permitida.")
+    return destino
+
+def listar_arquivos() -> str:
+    arquivos = sorted(p.name for p in PASTA_BASE.iterdir() if p.is_file())
+    if not arquivos:
+        return "A pasta está vazia."
+    return "Arquivos disponíveis:\n" + "\n".join(f"- {a}" for a in arquivos)
+
+def ler_arquivo(nome: str) -> str:
+    caminho = caminho_seguro(nome)
+    if not caminho.exists():
+        return f"Erro: o arquivo '{nome}' não existe. Use listar_arquivos para conferir os nomes."
+    return caminho.read_text(encoding="utf-8")
+
+def escrever_arquivo(nome: str, conteudo: str) -> str:
+    caminho = caminho_seguro(nome)
+    caminho.write_text(conteudo, encoding="utf-8")
+    return f"Arquivo '{nome}' salvo com sucesso ({len(conteudo)} caracteres)."
+
+# Mapa que liga o nome (texto) à função Python real
+FERRAMENTAS = {
+    "listar_arquivos": listar_arquivos,
+    "ler_arquivo": ler_arquivo,
+    "escrever_arquivo": escrever_arquivo,
+}
+
+# ==========================================================
+# 3. CARDÁPIO DAS FERRAMENTAS (JSON SCHEMA ENVIADO AO MODELO)
+# ==========================================================
+CARDAPIO_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "listar_arquivos",
+            "description": "Lista todos os arquivos disponíveis na pasta de documentos.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "ler_arquivo",
+            "description": "Lê o conteúdo de texto completo de um arquivo da pasta.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "nome": {"type": "string", "description": "Nome do arquivo, ex: projeto_mobilidade.txt"}
+                },
+                "required": ["nome"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "escrever_arquivo",
+            "description": "Cria ou sobrescreve um arquivo de texto na pasta com o conteúdo fornecido.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "nome": {"type": "string", "description": "Nome do novo arquivo, ex: resumo.txt"},
+                    "conteudo": {"type": "string", "description": "Texto que será gravado no arquivo"},
+                },
+                "required": ["nome", "conteudo"],
+            },
+        },
+    },
+]
+
+# ==========================================================
+# 4. O LOOP DO HARNESS (O CORAÇÃO DO AGENTE)
+# ==========================================================
+def rodar_agente(pedido_usuario: str) -> None:
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "Você é um assistente local de arquivos. Sempre responda em português. "
+                "Quando precisar de informações de arquivos, primeiro liste os arquivos "
+                "para descobrir os nomes corretos, depois leia o arquivo relevante. "
+                "Se o usuário pedir para salvar um resumo, use escrever_arquivo antes de encerrar."
+            ),
+        },
+        {"role": "user", "content": pedido_usuario},
+    ]
+
+    print(f"\n=== Iniciando agente com modelo: {MODELO} ===")
+    print(f"Pedido: {pedido_usuario}\n")
+
+    for passo in range(1, MAX_PASSOS + 1):
+        resposta = client.chat.completions.create(
+            model=MODELO,
+            messages=messages,
+            tools=CARDAPIO_TOOLS,
+            temperature=0.2,  # Temperatura baixa = menos invenção ao chamar ferramentas
+        )
+        msg = resposta.choices[0].message
+        messages.append(msg)
+
+        # Caso A: o modelo NÃO pediu nenhuma ferramenta -> terminou!
+        if not msg.tool_calls:
+            print(f"[PASSO {passo}] Modelo encerrou.\n")
+            print("=== RESPOSTA FINAL ===")
+            print(msg.content)
+            return
+
+        # Caso B: o modelo pediu uma ou mais ferramentas -> o HARNESS executa
+        for call in msg.tool_calls:
+            nome_fn = call.function.name
+            try:
+                args = json.loads(call.function.arguments or "{}")
+            except json.JSONDecodeError as e:
+                resultado = f"Erro ao interpretar argumentos JSON: {e}"
+            else:
+                print(f"[PASSO {passo}] Modelo chamou: {nome_fn}({args})")
+                funcao = FERRAMENTAS.get(nome_fn)
+                if not funcao:
+                    resultado = f"Erro: ferramenta '{nome_fn}' não existe."
+                else:
+                    try:
+                        resultado = funcao(**args)
+                    except Exception as e:
+                        # Devolver o erro ao modelo permite que ele se corrija!
+                        resultado = f"Erro ao executar {nome_fn}: {e}"
+
+            print(f"          ↳ Retorno: {resultado[:140]}{'...' if len(resultado) > 140 else ''}\n")
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": str(resultado),
+            })
+
+    print("⚠️ Limite máximo de passos atingido sem resposta final.")
+
+
+if __name__ == "__main__":
+    pedido = (
+        "Qual é o orçamento e o prazo do projeto de mobilidade? "
+        "Me responda aqui e também salve um resumo objetivo em 'resumo_mobilidade.txt'."
+    )
+    rodar_agente(pedido)</code></pre>
+          </div>
+
+          <p>Execute no terminal (com o <code>.venv</code> ativo):</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>cd ~/experimento-harness
+source .venv/bin/activate
+python harness.py</code></pre>
+          </div>
+
+          <p>E confira se o resumo foi realmente criado pelo agente:</p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>cat ~/experimento-harness/arquivos/resumo_mobilidade.txt</code></pre>
+          </div>
+        </div>
+
+        <div class="callout tip">
+          <div class="callout-title">👀 O que você vai ver acontecendo passo a passo</div>
+          <ol>
+            <li><strong>Passo 1:</strong> O modelo vê que não sabe o nome do arquivo e chama <code>listar_arquivos()</code>.</li>
+            <li><strong>Passo 2:</strong> Ao ver <code>projeto_mobilidade.txt</code> na lista, ele chama <code>ler_arquivo(nome="projeto_mobilidade.txt")</code>.</li>
+            <li><strong>Passo 3:</strong> Com os dados lidos, ele chama <code>escrever_arquivo(nome="resumo_mobilidade.txt", conteudo="...")</code>.</li>
+            <li><strong>Passo 4:</strong> Sem precisar de mais ferramentas, ele entrega a resposta final no terminal!</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- SECTION 6 -->
+      <section id="evolucao">
+        <h2><span class="sec-badge">06</span> Próximos experimentos (para dominar o assunto)</h2>
+        <p>
+          Assim que o seu <code>harness.py</code> rodar a primeira vez, faça estes 4 experimentos pequenos — cada um ensina um conceito real de engenharia de agentes:
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Experimento 1 • Trocar o motor</div>
+            <p class="card-sub">
+              Baixe <code>qwen3:4b</code> e <code>llama3.2:3b</code> e mude <strong>apenas a linha</strong>
+              <code>MODELO = "..."</code> no topo do <code>harness.py</code>. Observe como o <em>mesmo harness</em> se comporta
+              diferente dependendo do modelo!
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">Experimento 2 • Aprovação humana</div>
+            <p class="card-sub">
+              Dentro de <code>escrever_arquivo</code>, coloque um <code>input(f"Permitir gravar {nome}? [s/n]: ")</code>.
+              Se você digitar <code>n</code>, devolva <code>"Usuário negou a gravação"</code> e veja o agente adaptar a resposta.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">Experimento 3 • Auto-correção de erro</div>
+            <p class="card-sub">
+              Peça no prompt: <em>"Leia o arquivo mobilidade.txt"</em> (nome errado de propósito!). Veja o harness retornar o
+              erro, o modelo chamar <code>listar_arquivos()</code> por conta própria e achar <code>projeto_mobilidade.txt</code>.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">Experimento 4 • Conectar um RAG</div>
+            <p class="card-sub">
+              Quando tiver muitos PDFs grandes (ex.: artigos do mestrado), adicione uma 4ª ferramenta
+              <code>buscar_trechos(pergunta)</code> usando embeddings locais (<code>ollama pull nomic-embed-text</code>).
+              Aí seu agente passa a ter <strong>RAG</strong>!
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 7 -->
+      <section id="troubleshooting">
+        <h2><span class="sec-badge">07</span> Resolução de Problemas Comuns</h2>
+
+        <details>
+          <summary><code>ollama ps</code> mostra <code>100% CPU</code> em vez de <code>100% GPU</code></summary>
+          <p>Verifique se os três pontos abaixo estão corretos:</p>
+          <ol>
+            <li>O pacote instalado é <code>ollama-vulkan</code> (rode <code>pacman -Qi ollama-vulkan</code>).</li>
+            <li>O serviço realmente carregou as variáveis de ambiente: rode <code>systemctl show ollama.service | grep Environment</code> e confirme <code>OLLAMA_VULKAN=1</code>.</li>
+            <li>Reinicie o serviço após editar: <code>sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama.service</code>.</li>
+            <li>Veja o log do Ollama para conferir qual placa Vulkan foi detectada: <code>journalctl -u ollama.service -n 40 --no-pager</code>.</li>
+          </ol>
+        </details>
+
+        <details>
+          <summary><code>pip install openai</code> deu erro <code>externally-managed-environment</code></summary>
+          <p>
+            Isso é o comportamento padrão do Arch Linux para proteger o Python do sistema. Certifique-se de ativar o ambiente virtual antes de instalar ou rodar o script:
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>source ~/experimento-harness/.venv/bin/activate
+pip install openai</code></pre>
+          </div>
+        </details>
+
+        <details>
+          <summary>O modelo pequeno errou o nome da ferramenta ou não salvou o arquivo</summary>
+          <p>
+            Modelos de 3B às vezes são literais demais ou "esquecem" uma etapa se o prompt for vago. Tente:
+          </p>
+          <ul>
+            <li>Manter <code>temperature=0.1</code> ou <code>0.2</code> (já configurado no script).</li>
+            <li>Deixar a descrição (<code>description</code>) de cada ferramenta bem explícita no <code>CARDAPIO_TOOLS</code>.</li>
+            <li>Testar com <code>qwen3:4b</code> ou <code>qwen2.5:7b</code> — ambos cabem inteiros na sua RX 5500 XT e têm taxa de acerto muito maior em <em>tool calling</em>.</li>
+          </ul>
+        </details>
+
+        <details>
+          <summary>Quero liberar a VRAM imediatamente após terminar os testes</summary>
+          <p>
+            Por padrão, o Ollama descarrega o modelo da GPU após 5 minutos sem uso. Para liberar na hora:
+          </p>
+          <div class="code-wrap">
+            <div class="code-header"><span>bash</span><button class="copy-btn" type="button">Copiar</button></div>
+            <pre><code>ollama stop qwen2.5:3b</code></pre>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Theme toggle
+      const html = document.documentElement;
+      const themeBtn = document.getElementById("theme-toggle");
+      const themeIcon = document.getElementById("theme-icon");
+      const themeLabel = document.getElementById("theme-label");
+
+      function applyTheme(theme) {
+        html.setAttribute("data-theme", theme);
+        localStorage.setItem("ollama_guide_theme", theme);
+        if (theme === "light") {
+          themeIcon.textContent = "🌙";
+          themeLabel.textContent = "Alternar para modo escuro";
+        } else {
+          themeIcon.textContent = "☀️";
+          themeLabel.textContent = "Alternar para modo claro";
+        }
+      }
+
+      applyTheme(localStorage.getItem("ollama_guide_theme") || "dark");
+      themeBtn.addEventListener("click", () => {
+        applyTheme(html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+
+      // 2. Copy buttons
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const code = btn.closest(".code-wrap").querySelector("pre").innerText;
+          try {
+            await navigator.clipboard.writeText(code);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          const orig = btn.textContent;
+          btn.textContent = "Copiado!";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove("copied");
+          }, 1600);
+        });
+      });
+
+      // 3. Checklist + Progress bar (persisted in localStorage)
+      const checks = Array.from(document.querySelectorAll(".step-check"));
+      const progressText = document.getElementById("progress-text");
+      const progressFill = document.getElementById("progress-fill");
+      const STORAGE_KEY = "ollama_guide_steps_v1";
+
+      function loadChecks() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch {}
+        checks.forEach((cb) => {
+          cb.checked = Boolean(saved[cb.dataset.id]);
+          cb.closest(".step-card").classList.toggle("done", cb.checked);
+        });
+        updateProgress();
+      }
+
+      function updateProgress() {
+        const done = checks.filter((c) => c.checked).length;
+        const total = checks.length;
+        progressText.textContent = `${done} / ${total}`;
+        progressFill.style.width = `${Math.round((done / total) * 100)}%`;
+      }
+
+      checks.forEach((cb) => {
+        cb.addEventListener("change", () => {
+          cb.closest(".step-card").classList.toggle("done", cb.checked);
+          const state = {};
+          checks.forEach((c) => { state[c.dataset.id] = c.checked; });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          updateProgress();
+        });
+      });
+      loadChecks();
+
+      // 4. VRAM Simulator for RX 5500 XT (8.0 GB total, ~0.8 GB OS baseline)
+      const modelSelect = document.getElementById("sim-model");
+      const ctxSelect = document.getElementById("sim-ctx");
+      const totalLabel = document.getElementById("vram-total-label");
+      const barOs = document.getElementById("bar-os");
+      const barModel = document.getElementById("bar-model");
+      const barCtx = document.getElementById("bar-ctx");
+      const barOver = document.getElementById("bar-over");
+      const legModel = document.getElementById("leg-model");
+      const legCtx = document.getElementById("leg-ctx");
+      const legFree = document.getElementById("leg-free");
+      const verdict = document.getElementById("sim-verdict");
+
+      function updateVramSim() {
+        const TOTAL_VRAM = 8.0;
+        const OS_VRAM = 0.8;
+        const [modelGbStr, kvPer1kStr, modelName] = modelSelect.value.split("|");
+        const modelGb = parseFloat(modelGbStr);
+        const ctxK = parseFloat(ctxSelect.value);
+        const ctxGb = +(parseFloat(kvPer1kStr) * ctxK).toFixed(2);
+        const used = +(OS_VRAM + modelGb + ctxGb).toFixed(2);
+        const free = Math.max(0, +(TOTAL_VRAM - used).toFixed(2));
+        const over = Math.max(0, +(used - TOTAL_VRAM).toFixed(2));
+
+        const scale = Math.max(TOTAL_VRAM, used);
+        barOs.style.width = `${(OS_VRAM / scale) * 100}%`;
+        barModel.style.width = `${(modelGb / scale) * 100}%`;
+        barCtx.style.width = `${(Math.min(ctxGb, Math.max(0, TOTAL_VRAM - OS_VRAM - modelGb)) / scale) * 100}%`;
+        barOver.style.width = `${(over / scale) * 100}%`;
+        barOver.textContent = over > 0 ? `+${over.toFixed(1)} GB RAM` : "";
+
+        totalLabel.textContent = `${used.toFixed(1).replace(".", ",")} GB / 8,0 GB`;
+        legModel.textContent = `${modelGb.toFixed(1).replace(".", ",")} GB`;
+        legCtx.textContent = `${ctxGb.toFixed(1).replace(".", ",")} GB`;
+        legFree.textContent = `${free.toFixed(1).replace(".", ",")} GB`;
+
+        if (used <= 6.8) {
+          verdict.style.background = "var(--green-soft)";
+          verdict.style.color = "var(--green)";
+          verdict.textContent = `✅ Excelente folga! ${modelName} com contexto ${ctxK}K roda 100% na VRAM da sua RX 5500 XT e ainda sobram ~${free.toFixed(1).replace(".", ",")} GB.`;
+        } else if (used <= 8.0) {
+          verdict.style.background = "var(--amber-soft)";
+          verdict.style.color = "var(--amber)";
+          verdict.textContent = `⚠️ Cabe na VRAM, mas no limite (${used.toFixed(1).replace(".", ",")} GB). Feche abas/jogos pesados ou reduza o contexto se notar lentidão.`;
+        } else {
+          verdict.style.background = "var(--red-soft)";
+          verdict.style.color = "var(--red)";
+          verdict.textContent = `🔴 Passa dos 8 GB de VRAM em ~${over.toFixed(1).replace(".", ",")} GB. O Ollama vai jogar parte para a RAM/CPU (ficando bem mais lento). Reduza o contexto ou escolha um modelo menor.`;
+        }
+      }
+
+      modelSelect.addEventListener("change", updateVramSim);
+      ctxSelect.addEventListener("change", updateVramSim);
+      updateVramSim();
+
+      // 5. Model table filters
+      const filterBtns = document.querySelectorAll(".filter-btn");
+      const rows = document.querySelectorAll("#models-table tbody tr");
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          filterBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const filter = btn.dataset.filter;
+          rows.forEach((row) => {
+            const tags = row.dataset.tags.split(" ");
+            row.style.display = (filter === "all" || tags.includes(filter)) ? "" : "none";
+          });
+        });
+      });
+
+      // 6. Active TOC highlight on scroll
+      const sections = document.querySelectorAll("main section");
+      const tocLinks = document.querySelectorAll("#toc a");
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              tocLinks.forEach((link) => {
+                link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`);
+              });
+            }
+          });
+        },
+        { rootMargin: "-20% 0px -65% 0px" }
+      );
+      sections.forEach((sec) => observer.observe(sec));
+    })();
+  </script>
+</body>
+</html>
